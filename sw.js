@@ -1,0 +1,9 @@
+const CACHE_NAME='cnc-planner-v0.2.2';
+const SCOPE_URL=new URL(self.registration.scope);
+const urls=name=>new URL(name,SCOPE_URL).href;
+const OFFLINE_URL=urls('index.html');
+const CORE=[urls('./'),OFFLINE_URL,urls('styles.css?v=0.2.2'),urls('app.js?v=0.2.2')];
+const OPTIONAL=[urls('manifest.webmanifest'),urls('icon-192.png'),urls('icon-512.png')];
+self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);for(const url of CORE){const response=await fetch(url,{cache:'reload'});if(!response.ok)throw new Error(`Core asset failed: ${url} (${response.status})`);await cache.put(url,response);}await Promise.allSettled(OPTIONAL.map(async url=>{const response=await fetch(url,{cache:'reload'});if(response.ok)await cache.put(url,response);}));await self.skipWaiting();})());});
+self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('cnc-planner-')&&k!==CACHE_NAME).map(k=>caches.delete(k)));await self.clients.claim();})());});
+self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;if(event.request.mode==='navigate'){event.respondWith((async()=>{try{const network=await fetch(event.request);if(network.ok){const cache=await caches.open(CACHE_NAME);await cache.put(OFFLINE_URL,network.clone());}return network;}catch{const cache=await caches.open(CACHE_NAME);return(await cache.match(OFFLINE_URL))||(await cache.match(urls('./')))||Response.error();}})());return;}event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const cached=await cache.match(event.request,{ignoreSearch:true});if(cached)return cached;try{const response=await fetch(event.request);if(response.ok&&new URL(event.request.url).origin===self.location.origin)await cache.put(event.request,response.clone());return response;}catch{return Response.error();}})());});

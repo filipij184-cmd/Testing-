@@ -1,0 +1,27 @@
+CNC Planner v0.2.2
+
+- Kritická oprava ukládání stavu aktivní operace.
+- Stav „Připraveno“ se po uložení ověří přímo v IndexedDB.
+- Odstraněno automatické přepisování stavu při každém načtení aplikace.
+- Přidáno verzování app.js a styles.css kvůli staré offline cache.
+
+CNC Planner v0.2.1
+
+- Opraveno ukládání změny stavu z „Něco chybí“ na „Připraveno“.
+- Uživatelský pojem „Stroj/Stroje“ přejmenován na „Pracoviště“.
+- Po dokončení kooperace lze zvolit pokračování další operací, nebo úplné ukončení výroby.
+- Při ukončení po kooperaci se celý záznam přesune do Hotové výroby a zachová fotografie, poznámky i historii.
+
+CNC Planner v0.2.0
+
+- Přidáno tlačítko Vyrobeno a archiv Hotová výroba.
+- Po dokončení se automaticky přesune první oranžový výkres na první místo a spustí se zeleně.
+- Červené položky zachovají vzájemné pořadí a neblokují připravenou práci.
+- Přidáno hledání v hotové výrobě.
+- Přidány navazující kroky: oprava, další operace, kooperace.
+- Oprava a další operace se vrací na konec vybraného stroje jako červené.
+- Kooperace má samostatný seznam a lze ji po návratu zařadit na zvolený stroj.
+- Přidána historie výrobního toku.
+- Zachována kompatibilita s daty z v0.1.3.
+
+Poznámka v0.2.0a: Ikony PWA byly přesunuty do hlavní složky projektu pro snazší nahrání přes webové rozhraní GitHubu.

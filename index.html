@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Offline plánovač výrobních front pro výrobní pracoviště">
+  <title>CNC Planner</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css?v=0.2.2">
+</head>
+<body>
+  <header class="topbar">
+    <div><h1>CNC Planner</h1><p id="version">v0.2.2</p></div>
+    <button id="addJobBtn" class="fab" aria-label="Přidat výkres">+</button>
+  </header>
+
+  <main>
+    <section class="toolbar">
+      <input id="searchInput" type="search" inputmode="search" placeholder="Hledat číslo výkresu…" autocomplete="off">
+      <button id="completedBtn" class="secondary">Hotové</button>
+      <button id="cooperationBtn" class="secondary">Kooperace</button>
+      <button id="machinesBtn" class="secondary">Pracoviště</button>
+      <button id="diagnosticsBtn" class="icon-btn" aria-label="Diagnostika">●</button>
+    </section>
+    <div id="offlineBanner" class="offline-banner hidden">Offline režim – data jsou v telefonu</div>
+    <section id="boards" class="boards" aria-live="polite"></section>
+  </main>
+
+  <dialog id="jobViewDialog" class="modal view-modal">
+    <div class="modal-head"><h2 id="viewDrawingNumber">Detail výkresu</h2><button type="button" class="close-btn" data-close="jobViewDialog">×</button></div>
+    <div class="detail-grid">
+      <div><span>Pracoviště</span><strong id="viewMachine"></strong></div>
+      <div><span>Operace</span><strong id="viewOperation"></strong></div>
+      <div><span>Termín</span><strong id="viewDueDate"></strong></div>
+      <div><span>Stav</span><strong id="viewStatus"></strong></div>
+      <div class="detail-note"><span>Poznámka</span><p id="viewNote"></p></div>
+    </div>
+    <h3>Fotografie</h3><div id="viewPhotos" class="view-photos"></div>
+    <h3>Historie</h3><div id="viewHistory" class="history-list"></div>
+    <div class="actions">
+      <button id="completeJobBtn" type="button" class="success">Vyrobeno</button>
+      <span class="spacer"></span>
+      <button type="button" class="secondary" data-close="jobViewDialog">Zavřít</button>
+      <button id="editFromViewBtn" type="button" class="primary">Upravit</button>
+    </div>
+  </dialog>
+
+  <dialog id="photoLightbox" class="photo-lightbox">
+    <button type="button" class="lightbox-close" data-close="photoLightbox">×</button>
+    <img id="lightboxImage" alt="Zvětšená fotografie výkresu">
+  </dialog>
+
+  <dialog id="jobDialog" class="modal">
+    <form id="jobForm" method="dialog">
+      <div class="modal-head"><h2 id="jobDialogTitle">Nový výkres</h2><button type="button" class="close-btn" data-close="jobDialog">×</button></div>
+      <input id="jobId" type="hidden">
+      <label>Číslo výkresu<input id="drawingNumber" required maxlength="80" autocomplete="off"></label>
+      <label>Pracoviště<select id="machineSelect" required></select></label>
+      <label>Název operace<input id="operationLabel" maxlength="100" placeholder="Např. Soustružení, frézování…"></label>
+      <label>Termín<input id="dueDate" type="date"></label>
+      <label>Stav<select id="statusSelect"><option value="ready">🟠 Připraveno</option><option value="blocked">🔴 Něco chybí</option></select></label>
+      <label>Poznámka<textarea id="note" rows="4" maxlength="1000"></textarea></label>
+      <label>Fotografie (max. 3)<input id="photos" type="file" accept="image/*" capture="environment" multiple></label>
+      <div id="photoPreview" class="photo-preview"></div>
+      <div class="actions"><button id="deleteJobBtn" type="button" class="danger hidden">Smazat</button><span class="spacer"></span><button type="button" class="secondary" data-close="jobDialog">Zrušit</button><button type="submit" class="primary">Uložit</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="completedDialog" class="modal large-modal">
+    <div class="modal-head"><h2>Hotová výroba</h2><button type="button" class="close-btn" data-close="completedDialog">×</button></div>
+    <input id="completedSearch" type="search" placeholder="Hledat číslo výkresu…" autocomplete="off">
+    <div id="completedList" class="archive-list"></div>
+    <div class="actions"><span class="spacer"></span><button type="button" class="primary" data-close="completedDialog">Zavřít</button></div>
+  </dialog>
+
+  <dialog id="completedViewDialog" class="modal view-modal">
+    <div class="modal-head"><h2 id="completedDrawing">Hotový výkres</h2><button type="button" class="close-btn" data-close="completedViewDialog">×</button></div>
+    <div class="detail-grid">
+      <div><span>Původní pracoviště</span><strong id="completedMachine"></strong></div>
+      <div><span>Operace</span><strong id="completedOperation"></strong></div>
+      <div><span>Dokončeno</span><strong id="completedAt"></strong></div>
+      <div class="detail-note"><span>Poznámka</span><p id="completedNote"></p></div>
+    </div>
+    <h3>Fotografie</h3><div id="completedPhotos" class="view-photos"></div>
+    <h3>Historie</h3><div id="completedHistory" class="history-list"></div>
+    <div class="actions"><button id="nextStepBtn" type="button" class="primary">Další krok</button><span class="spacer"></span><button type="button" class="secondary" data-close="completedViewDialog">Zavřít</button></div>
+  </dialog>
+
+  <dialog id="nextStepDialog" class="modal">
+    <form id="nextStepForm" method="dialog">
+      <div class="modal-head"><h2>Navázat další výrobu</h2><button type="button" class="close-btn" data-close="nextStepDialog">×</button></div>
+      <input id="nextSourceId" type="hidden">
+      <label>Typ pokračování<select id="nextType"><option value="repair">Oprava</option><option value="operation">Další operace</option><option value="cooperation">Kooperace / mimo pracoviště</option></select></label>
+      <div id="nextMachineWrap"><label>Cílové pracoviště<select id="nextMachine"></select></label></div>
+      <label>Popis operace / důvod<input id="nextLabel" required maxlength="120" placeholder="Např. oprava závitu, frézování, kalení…"></label>
+      <label>Poznámka<textarea id="nextNote" rows="4" maxlength="1000"></textarea></label>
+      <div class="hint">Oprava a další operace se vloží na konec fronty jako červené. Kooperace se přesune do samostatného seznamu.</div>
+      <div class="actions"><span class="spacer"></span><button type="button" class="secondary" data-close="nextStepDialog">Zrušit</button><button type="submit" class="primary">Pokračovat</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cooperationDialog" class="modal large-modal">
+    <div class="modal-head"><h2>Kooperace / mimo pracoviště</h2><button type="button" class="close-btn" data-close="cooperationDialog">×</button></div>
+    <input id="cooperationSearch" type="search" placeholder="Hledat číslo výkresu…" autocomplete="off">
+    <div id="cooperationList" class="archive-list"></div>
+    <div class="actions"><span class="spacer"></span><button type="button" class="primary" data-close="cooperationDialog">Zavřít</button></div>
+  </dialog>
+
+  <dialog id="cooperationViewDialog" class="modal view-modal">
+    <div class="modal-head"><h2 id="coopDrawing">Kooperace</h2><button type="button" class="close-btn" data-close="cooperationViewDialog">×</button></div>
+    <div class="detail-grid">
+      <div><span>Typ</span><strong id="coopType"></strong></div>
+      <div><span>Odesláno</span><strong id="coopStarted"></strong></div>
+      <div class="detail-note"><span>Poznámka</span><p id="coopNote"></p></div>
+    </div>
+    <h3>Historie</h3><div id="coopHistory" class="history-list"></div>
+    <div class="actions"><button id="finishCoopBtn" type="button" class="success">Kooperace dokončena</button><span class="spacer"></span><button type="button" class="secondary" data-close="cooperationViewDialog">Zavřít</button></div>
+  </dialog>
+
+  <dialog id="finishCoopDialog" class="modal">
+    <form id="finishCoopForm" method="dialog">
+      <div class="modal-head"><h2>Dokončení kooperace</h2><button type="button" class="close-btn" data-close="finishCoopDialog">×</button></div>
+      <input id="finishCoopId" type="hidden">
+      <label>Co následuje<select id="finishCoopAction"><option value="continue">Pokračovat další operací</option><option value="finish">Ukončit výrobu</option></select></label>
+      <div id="finishCoopContinueFields">
+        <label>Cílové pracoviště<select id="finishCoopMachine"></select></label>
+        <label>Další operace<input id="finishCoopLabel" maxlength="120" placeholder="Např. dokončovací frézování"></label>
+      </div>
+      <label>Poznámka<textarea id="finishCoopNote" rows="3" maxlength="1000"></textarea></label>
+      <div id="finishCoopHint" class="hint">Po pokračování se výkres vloží na konec fronty zvoleného pracoviště jako červený.</div>
+      <div class="actions"><span class="spacer"></span><button type="button" class="secondary" data-close="finishCoopDialog">Zrušit</button><button id="finishCoopSubmit" type="submit" class="primary">Zařadit do fronty</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="machinesDialog" class="modal">
+    <form id="machineForm" method="dialog">
+      <div class="modal-head"><h2>Pracoviště</h2><button type="button" class="close-btn" data-close="machinesDialog">×</button></div>
+      <div id="machineList" class="machine-list"></div>
+      <div class="inline-add"><input id="newMachineName" placeholder="Název nového pracoviště" maxlength="80"><button id="addMachineBtn" type="button" class="primary">Přidat</button></div>
+      <div class="actions"><span class="spacer"></span><button type="button" class="primary" data-close="machinesDialog">Hotovo</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="diagnosticsDialog" class="modal">
+    <div class="modal-head"><h2>Diagnostika</h2><button type="button" class="close-btn" data-close="diagnosticsDialog">×</button></div>
+    <div id="diagnosticsContent" class="diagnostics"></div>
+    <div class="actions"><button id="exportBtn" class="secondary">Export zálohy</button><label class="secondary file-button">Import zálohy<input id="importInput" type="file" accept="application/json"></label><span class="spacer"></span><button type="button" class="primary" data-close="diagnosticsDialog">Zavřít</button></div>
+  </dialog>
+
+  <template id="jobTemplate"><article class="job-card"><div class="priority"></div><button class="job-main"><div class="job-row"><strong class="drawing"></strong><span class="status-dot"></span></div><div class="job-meta"></div></button><div class="quick-actions"><button class="move-up" aria-label="Posunout nahoru">↑</button><button class="move-down" aria-label="Posunout dolů">↓</button></div></article></template>
+  <script src="./app.js?v=0.2.2" defer></script>
+</body>
+</html>
